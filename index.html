@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDFedit Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&family=Dancing+Script:wght@600&family=Pacifico&family=Caveat:wght@500&family=Satisfy&family=Great+Vibes&family=Lobster&family=Playfair+Display:ital@1&family=Permanent+Marker&family=Patrick+Hand&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- LANDING OVERLAY -->
+<div id="landing-overlay">
+  <div class="landing-inner">
+    <div class="landing-logo">PDF<span>edit</span></div>
+    <p class="landing-tagline">Edit, annotate, compress, sign and secure your PDFs.<br>100% private — everything runs in your browser.</p>
+    <div class="landing-drop" id="landing-drop-zone" onclick="document.getElementById('landing-file-input').click()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="handleLandingDrop(event)">
+      <span class="ld-icon">📄</span>
+      <div class="ld-title">Drop your PDF here</div>
+      <div class="ld-sub">or click to browse — PDF only</div>
+    </div>
+    <input type="file" id="landing-file-input" accept="application/pdf" style="display:none" onchange="handleLandingFile(this.files[0])">
+    <div class="landing-features">
+      <span class="lf-badge">✏️ Annotate</span>
+      <span class="lf-badge">✍ Sign</span>
+      <span class="lf-badge">🔀 Merge &amp; Split</span>
+      <span class="lf-badge">🗜️ Compress</span>
+      <span class="lf-badge">🔒 Protect</span>
+      <span class="lf-badge">📖 Read</span>
+    </div>
+    <p class="landing-privacy">🔒 No uploads · No server · Files never leave your device</p>
+  </div>
+</div>
+
+<div id="app">
+
+<!-- TOPBAR -->
+<header id="topbar">
+  <button id="mobile-menu-btn" onclick="toggleMobileSidebar()" title="Menu">☰</button>
+  <div class="logo">PDF<span>edit</span></div>
+  <div id="topbar-filename">No file loaded</div>
+  <div class="tb-sep"></div>
+  <div class="zoom-bar">
+    <button onclick="zoom(-0.25)" title="Zoom out">−</button>
+    <span id="zoom-label">100%</span>
+    <button onclick="zoom(+0.25)" title="Zoom in">+</button>
+    <button onclick="zoomFit()" title="Fit to screen" style="width:auto;padding:0 8px;font-size:10px">Fit</button>
+  </div>
+  <div class="page-nav" style="margin:0 8px">
+    <button id="prev-btn" onclick="changePage(-1)" disabled>◀</button>
+    <span id="page-info" style="font-size:11px;color:var(--muted)">— / —</span>
+    <button id="next-btn" onclick="changePage(1)"  disabled>▶</button>
+  </div>
+  <button class="tb-read-btn" id="tb-read-btn" onclick="toggleReadingMode()" title="Reading Mode">📖 <span class="read-label">Read</span></button>
+  <div class="tb-badge">100% Private</div>
+</header>
+
+<!-- ICON RAIL -->
+<nav id="rail">
+  <button class="rail-btn active" id="rb-open"    onclick="switchPanel('open')"   title="Open PDF"><span>📂</span><span class="rail-tip">Open PDF</span></button>
+  <button class="rail-btn"        id="rb-edit"    onclick="switchPanel('edit')"   title="Edit"><span>✏️</span><span class="rail-tip">Edit & Annotate</span></button>
+  <button class="rail-btn"        id="rb-pages"   onclick="switchPanel('pages')"  title="Pages"><span>📄</span><span class="rail-tip">Manage Pages</span></button>
+  <button class="rail-btn"        id="rb-merge"   onclick="switchPanel('merge')"  title="Merge"><span>🔗</span><span class="rail-tip">Merge PDFs</span></button>
+  <div class="rail-divider"></div>
+  <button class="rail-btn"        id="rb-split"   onclick="switchPanel('split')"  title="Split"><span>✂️</span><span class="rail-tip">Split PDF</span></button>
+  <div class="rail-divider"></div>
+  <button class="rail-btn"        id="rb-textedit" onclick="switchPanel('textedit')" title="Edit Text"><span>🖊️</span><span class="rail-tip">Edit Existing Text</span></button>
+  <div class="rail-divider"></div>
+  <button class="rail-btn"        id="rb-convert"  onclick="switchPanel('convert')"  title="Convert"><span>🔁</span><span class="rail-tip">Convert</span></button>
+  <button class="rail-btn"        id="rb-compress" onclick="switchPanel('compress')" title="Compress"><span>🗜️</span><span class="rail-tip">Compress</span></button>
+  <button class="rail-btn"        id="rb-security" onclick="switchPanel('security')" title="Security"><span>🔐</span><span class="rail-tip">Security</span></button>
+  <div class="rail-divider"></div>
+  <button class="rail-btn"        id="rb-dl"      onclick="downloadPDF()"         title="Download"><span>⬇️</span><span class="rail-tip">Download PDF</span></button>
+</nav>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+
+  <!-- ══ OPEN PANEL ══ -->
+  <div class="panel active" id="panel-open">
+    <div class="panel-head">Open PDF</div>
+    <div class="ss">
+      <div class="drop-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <div class="dz-icon">📄</div>
+        <div>Click or drop a PDF</div>
+        <div style="font-size:10px;margin-top:3px;opacity:.6">or drag onto canvas</div>
+      </div>
+      <input type="file" id="file-input" accept="application/pdf" style="display:none">
+    </div>
+  </div>
+
+  <!-- ══ EDIT PANEL ══ -->
+  <div class="panel" id="panel-edit">
+    <div class="panel-head">Edit &amp; Annotate</div>
+    <div class="ss">
+      <div class="ss-title">Tools</div>
+      <div class="tool-group">
+        <button class="tool-btn" id="tool-select"    onclick="setTool('select')"><span class="ti">↖</span> Select / Move</button>
+        <button class="tool-btn" id="tool-text"      onclick="setTool('text')"><span class="ti">T</span> Add Text</button>
+        <button class="tool-btn" id="tool-highlight" onclick="setTool('highlight')"><span class="ti">🖊</span> Highlight</button>
+        <button class="tool-btn" id="tool-underline" onclick="setTool('underline')"><span class="ti">U̲</span> Underline</button>
+        <button class="tool-btn" id="tool-comment"   onclick="setTool('comment')"><span class="ti">💬</span> Comment</button>
+        <button class="tool-btn" id="tool-sig"       onclick="setTool('sig')"><span class="ti">✍</span> Signature</button>
+      </div>
+    </div>
+
+    <!-- TEXT OPTIONS -->
+    <div class="ss sub-panel" id="opts-text">
+      <div class="ss-title">Text Options</div>
+      <div class="opt-row"><label>Text</label><input type="text" id="text-input" value="Your text" placeholder="Type…"></div>
+      <div class="opt-row">
+        <label>Font</label>
+        <select id="font-family">
+          <optgroup label="Sans Serif">
+            <option>Helvetica</option><option>Arial</option><option>Verdana</option>
+            <option>Trebuchet MS</option><option>Gill Sans</option><option>Tahoma</option>
+          </optgroup>
+          <optgroup label="Serif">
+            <option>Times New Roman</option><option>Georgia</option>
+            <option>Garamond</option><option>Palatino</option><option>Didot</option>
+          </optgroup>
+          <optgroup label="Monospace">
+            <option>Courier New</option><option>DM Mono</option><option>Consolas</option>
+          </optgroup>
+          <optgroup label="Handwriting">
+            <option>Caveat</option><option>Kalam</option>
+            <option>Patrick Hand</option><option>Permanent Marker</option>
+          </optgroup>
+          <optgroup label="Decorative">
+            <option>Dancing Script</option><option>Pacifico</option>
+            <option>Satisfy</option><option>Lobster</option>
+            <option>Great Vibes</option><option>Playfair Display</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="opt-row"><label>Size</label><input type="number" id="font-size" value="18" min="6" max="120"></div>
+      <div class="opt-row"><label>Color</label><input type="color" id="font-color" value="#000000"><span class="color-hex" id="font-color-hex">#000000</span></div>
+    </div>
+
+    <!-- HIGHLIGHT OPTIONS -->
+    <div class="ss sub-panel" id="opts-highlight">
+      <div class="ss-title">Highlight Color</div>
+      <div class="swatch-row">
+        <div class="swatch active" style="background:rgba(255,230,0,.7)" data-hl="rgba(255,230,0,0.35)" onclick="setHlColor(this)" title="Yellow"></div>
+        <div class="swatch" style="background:rgba(0,230,100,.7)"  data-hl="rgba(0,230,100,0.3)"  onclick="setHlColor(this)" title="Green"></div>
+        <div class="swatch" style="background:rgba(255,80,140,.7)" data-hl="rgba(255,80,140,0.3)" onclick="setHlColor(this)" title="Pink"></div>
+        <div class="swatch" style="background:rgba(60,160,255,.7)" data-hl="rgba(60,160,255,0.3)" onclick="setHlColor(this)" title="Blue"></div>
+        <div class="swatch" style="background:rgba(255,140,0,.7)"  data-hl="rgba(255,140,0,0.3)"  onclick="setHlColor(this)" title="Orange"></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted)">Click &amp; drag on the PDF to highlight text areas</div>
+    </div>
+
+    <!-- UNDERLINE OPTIONS -->
+    <div class="ss sub-panel" id="opts-underline">
+      <div class="ss-title">Underline Color</div>
+      <div class="swatch-row">
+        <div class="swatch active" style="background:#f06060" data-ul="#f06060" onclick="setUlColor(this)"></div>
+        <div class="swatch" style="background:#1a1aee" data-ul="#1a1aee" onclick="setUlColor(this)"></div>
+        <div class="swatch" style="background:#1a1a1a" data-ul="#1a1a1a" onclick="setUlColor(this)"></div>
+        <div class="swatch" style="background:#2e7d32" data-ul="#2e7d32" onclick="setUlColor(this)"></div>
+        <input type="color" value="#f06060" id="ul-color-custom" style="width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid var(--border);padding:0;background:none" onchange="setUlColorCustom(this)">
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">Click &amp; drag to underline</div>
+    </div>
+
+    <!-- SIG OPTIONS -->
+    <div class="ss sub-panel" id="opts-sig">
+      <div class="ss-title">Signature</div>
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-draw"   onclick="switchSigTab('draw')">✏ Draw</button>
+        <button class="tab-btn"        id="tab-upload" onclick="switchSigTab('upload')">🖼 Upload</button>
+      </div>
+      <div class="tab-pane active" id="pane-draw">
+        <div class="draw-top">
+          <label style="font-size:10px;color:var(--muted)">Ink</label>
+          <div class="draw-colors">
+            <div class="color-dot active" style="background:#1a1a1a" data-color="#1a1a1a" onclick="setSigColor(this)"></div>
+            <div class="color-dot" style="background:#1565c0" data-color="#1565c0" onclick="setSigColor(this)"></div>
+            <div class="color-dot" style="background:#b71c1c" data-color="#b71c1c" onclick="setSigColor(this)"></div>
+            <div class="color-dot" style="background:#2e7d32" data-color="#2e7d32" onclick="setSigColor(this)"></div>
+            <div class="color-dot" style="background:#6a1b9a" data-color="#6a1b9a" onclick="setSigColor(this)"></div>
+            <input type="color" id="sig-color-custom" value="#ff6600" onchange="setSigColorCustom(this)">
+          </div>
+        </div>
+        <div class="brush-row">
+          <label>Brush</label>
+          <button class="brush-btn active" data-size="2" onclick="setSigBrush(this)">Fine</button>
+          <button class="brush-btn" data-size="4" onclick="setSigBrush(this)">Med</button>
+          <button class="brush-btn" data-size="7" onclick="setSigBrush(this)">Bold</button>
+        </div>
+        <canvas id="sig-canvas" width="228" height="100"></canvas>
+        <div class="btn-row" style="margin-top:6px">
+          <button class="btn" onclick="clearSig()">Clear</button>
+          <button class="btn btn-accent" onclick="applySigDraw()">Place →</button>
+        </div>
+      </div>
+      <div class="tab-pane" id="pane-upload">
+        <div class="drop-zone" id="sig-upload-zone"
+          onclick="document.getElementById('sig-img-input').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handleSigImgDrop(event)">
+          <div class="dz-icon">🖼</div>
+          <div>Click or drop image</div>
+          <div style="font-size:9px;margin-top:2px;opacity:.6">PNG · JPG · SVG</div>
+        </div>
+        <input type="file" id="sig-img-input" accept="image/*" style="display:none" onchange="handleSigImgFile(this.files[0])">
+        <div id="sig-img-preview">
+          <img id="sig-img-thumb" src="" alt="">
+          <button class="img-clear" onclick="clearSigImg()">×</button>
+        </div>
+        <button class="btn btn-accent" id="sig-img-place" style="display:none;margin-top:6px" onclick="applySigImage()">Place →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PAGES PANEL ══ -->
+  <div class="panel" id="panel-pages">
+    <div class="panel-head">Manage Pages</div>
+    <div id="page-manager">
+      <div id="page-thumbs"></div>
+      <div class="pm-actions">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:4px">Drag to reorder · hover to delete</div>
+        <button class="btn btn-danger" onclick="deleteSelectedPages()">Delete Selected</button>
+        <button class="btn btn-accent" style="margin-top:4px" onclick="applyPageOrder()">Apply &amp; Save →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ MERGE PANEL ══ -->
+  <div class="panel" id="panel-merge">
+    <div class="panel-head">Merge PDFs</div>
+    <div class="merge-add-zone" onclick="document.getElementById('merge-input').click()">
+      + Add PDF files
+    </div>
+    <input type="file" id="merge-input" accept="application/pdf" multiple style="display:none" onchange="addMergeFiles(this.files)">
+    <div id="merge-list"></div>
+    <div class="pm-actions">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:5px">Files merge in listed order</div>
+      <button class="btn btn-accent" onclick="mergePDFs()">Merge &amp; Download →</button>
+    </div>
+  </div>
+
+  <!-- ══ SPLIT PANEL ══ -->
+  <div class="panel" id="panel-split">
+    <div class="panel-head">Split PDF</div>
+    <div class="ss">
+      <div class="ss-title">Split Mode</div>
+      <div class="tool-group">
+        <button class="tool-btn active" id="split-every" onclick="setSplitMode('every')"><span class="ti">📑</span> Every page (zip)</button>
+        <button class="tool-btn" id="split-range" onclick="setSplitMode('range')"><span class="ti">✂️</span> Custom range</button>
+      </div>
+    </div>
+    <div class="ss sub-panel open" id="split-range-opts">
+      <div class="ss-title">Page Range</div>
+      <div class="opt-row"><label>From</label><input type="number" id="split-from" value="1" min="1"></div>
+      <div class="opt-row"><label>To</label><input type="number" id="split-to"   value="1" min="1"></div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:6px">Extracts pages into a new PDF</div>
+    </div>
+    <div style="padding:10px">
+      <button class="btn btn-accent" onclick="splitPDF()">Split &amp; Download →</button>
+    </div>
+  </div>
+
+  <!-- ══ TEXT EDITOR PANEL ══ -->
+  <div class="panel" id="panel-textedit">
+    <div class="panel-head">Edit Existing Text</div>
+    <div class="ss">
+      <div class="ss-title">How to Use</div>
+      <div style="font-size:10px;color:var(--muted);line-height:1.6;margin-bottom:8px">
+        1. Click <b style="color:var(--accent2)">Extract Text</b> to detect all text on the current page.<br>
+        2. Hover over any text block — it highlights in blue.<br>
+        3. Click to edit the text inline.<br>
+        4. Change font/size/color from the floating toolbar.<br>
+        5. Click <b style="color:var(--accent)">Apply Changes</b> to bake edits into the PDF.
+      </div>
+      <button class="btn btn-accent2" onclick="extractTextForEditing()">🔍 Extract Text Layer</button>
+    </div>
+    <div class="ss" id="te-status-box" style="display:none">
+      <div class="ss-title">Status</div>
+      <div id="te-status" style="font-size:10px;color:var(--muted)">No text extracted yet</div>
+      <div style="margin-top:6px;font-size:10px;color:var(--muted)">Edited items appear with a <span style="color:var(--accent)">green</span> border after editing.</div>
+    </div>
+    <div class="ss">
+      <button class="btn btn-accent" onclick="applyTextEdits()">✅ Apply Changes &amp; Bake</button>
+      <button class="btn" style="margin-top:5px" onclick="clearTextEdits()">🗑 Clear Text Layer</button>
+    </div>
+  </div>
+
+  <!-- ══ CONVERT PANEL ══ -->
+  <div class="panel" id="panel-convert">
+    <div class="panel-head">Conversion Tools</div>
+
+    <!-- PDF → Images -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🖼️ PDF → Image</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="feature-row">
+          <div class="opt-row"><label>Format</label>
+            <select id="img-export-fmt">
+              <option value="image/png">PNG (lossless)</option>
+              <option value="image/jpeg">JPG (smaller)</option>
+              <option value="image/webp">WebP (modern)</option>
+            </select>
+          </div>
+          <div class="opt-row"><label>Scale</label>
+            <select id="img-export-scale">
+              <option value="1">72 dpi (screen)</option>
+              <option value="2" selected>144 dpi (default)</option>
+              <option value="3">216 dpi (print)</option>
+            </select>
+          </div>
+          <div class="opt-row"><label>Pages</label>
+            <select id="img-export-pages">
+              <option value="current">Current page only</option>
+              <option value="all">All pages (bulk)</option>
+            </select>
+          </div>
+        </div>
+        <div class="progress-bar" id="conv-img-progress"><div class="pb-fill" id="conv-img-fill"></div></div>
+        <button class="btn btn-accent" style="margin-top:6px" onclick="exportPDFAsImages()">⬇️ Export as Image(s)</button>
+      </div>
+    </div>
+
+    <!-- Image → PDF -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">📄 Image → PDF</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="drop-zone" id="img2pdf-zone" onclick="document.getElementById('img2pdf-input').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handleImg2PDFDrop(event)">
+          <div class="dz-icon">🖼️</div>
+          <div>Click or drop images</div>
+          <div style="font-size:9px;margin-top:2px;opacity:.6">PNG · JPG · WebP · GIF (multi ok)</div>
+        </div>
+        <input type="file" id="img2pdf-input" accept="image/*" multiple style="display:none" onchange="handleImg2PDFFiles(this.files)">
+        <div id="img2pdf-list" style="display:none;margin-top:6px;font-size:10px;color:var(--muted)"></div>
+        <div class="opt-row" style="margin-top:6px"><label>Layout</label>
+          <select id="img2pdf-layout">
+            <option value="fit">Fit to page</option>
+            <option value="fill">Fill page</option>
+            <option value="original">Original size</option>
+          </select>
+        </div>
+        <button class="btn btn-accent" style="margin-top:6px" onclick="convertImagesToPDF()">📄 Convert to PDF</button>
+      </div>
+    </div>
+
+    <!-- PDF → Text (Extract) -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">📝 PDF → Text Extract</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="convert-note">Extracts all readable text from the PDF. Useful for copying content or creating plain-text files.</div>
+        <div class="opt-row"><label>Scope</label>
+          <select id="text-extract-scope">
+            <option value="current">Current page</option>
+            <option value="all">All pages</option>
+          </select>
+        </div>
+        <button class="btn btn-accent2" style="margin-top:4px" onclick="extractTextToFile()">📋 Extract &amp; Download .txt</button>
+      </div>
+    </div>
+
+    <!-- PDF → Word/PPT note -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🔁 PDF → Word / PPT / Excel</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="convert-note">Complex document conversion (preserving layout, tables, etc.) requires a server-side engine. Use a trusted online service for best results:</div>
+        <button class="btn" style="margin-top:4px" onclick="window.open('https://smallpdf.com/pdf-to-word','_blank')">🔗 smallpdf.com (free)</button>
+        <button class="btn" style="margin-top:4px" onclick="window.open('https://ilovepdf.com/pdf_to_word','_blank')">🔗 ilovepdf.com (free)</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ COMPRESS PANEL ══ -->
+  <div class="panel" id="panel-compress">
+    <div class="panel-head">Compression &amp; Optimization</div>
+
+    <!-- Compress -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🗜️ Compress PDF</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="opt-row">
+          <label>Quality</label>
+          <input type="range" id="compress-quality" min="0.1" max="0.95" step="0.05" value="0.6" oninput="updateQualityLabel(this)">
+          <span class="quality-label" id="compress-quality-label">Low</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.5">
+          Compresses by re-rendering each page as an image. Lower quality = smaller file size.
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <button class="btn" onclick="setQualityPreset('low')">📉 Low</button>
+          <button class="btn" onclick="setQualityPreset('medium')">⚖️ Medium</button>
+          <button class="btn" onclick="setQualityPreset('high')">✨ High</button>
+        </div>
+        <div class="progress-bar" id="compress-progress"><div class="pb-fill" id="compress-fill"></div></div>
+        <div id="compress-size-info" style="font-size:10px;color:var(--muted);margin-top:4px"></div>
+        <button class="btn btn-accent" style="margin-top:6px" onclick="compressPDF()">🗜️ Compress &amp; Download</button>
+      </div>
+    </div>
+
+    <!-- Optimization -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">⚡ Optimize (Metadata Strip)</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="convert-note">Strips unused objects, removes embedded metadata, and re-saves the PDF structure for faster loading and smaller size.</div>
+        <button class="btn btn-accent2" style="margin-top:4px" onclick="optimizePDF()">⚡ Optimize &amp; Download</button>
+        <div id="optimize-size-info" style="font-size:10px;color:var(--muted);margin-top:4px"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ SECURITY PANEL ══ -->
+  <div class="panel" id="panel-security">
+    <div class="panel-head">Security Features</div>
+
+    <!-- Password Protection -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🔒 Password Protection</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div id="sec-current-status" style="margin-bottom:8px">
+          <span class="security-badge sec-unlocked">🔓 Not protected</span>
+        </div>
+        <div class="opt-row"><label>User pw</label><input type="password" id="sec-user-pw" placeholder="Open password…" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 7px;font-family:'DM Mono',monospace;font-size:11px"></div>
+        <div class="opt-row"><label>Owner pw</label><input type="password" id="sec-owner-pw" placeholder="Edit password…" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 7px;font-family:'DM Mono',monospace;font-size:11px"></div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.5">
+          <b style="color:var(--text)">User pw:</b> required to open the PDF.<br>
+          <b style="color:var(--text)">Owner pw:</b> required to edit / change permissions.
+        </div>
+        <button class="btn btn-accent" onclick="addPasswordProtection()">🔒 Protect &amp; Download</button>
+      </div>
+    </div>
+
+    <!-- Remove Password -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🔓 Remove Password</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="convert-note">If the currently loaded PDF has no restrictions (already opened), you can save a clean unprotected copy.</div>
+        <button class="btn btn-accent2" onclick="removePasswordProtection()">🔓 Save Unprotected Copy</button>
+      </div>
+    </div>
+
+    <!-- Permissions -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🚫 Restrict Permissions</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Set which operations are allowed in the protected PDF (requires owner password above).</div>
+        <div class="perm-row"><input type="checkbox" id="perm-print" checked><label for="perm-print">Allow Printing</label></div>
+        <div class="perm-row"><input type="checkbox" id="perm-copy" checked><label for="perm-copy">Allow Copying Text</label></div>
+        <div class="perm-row"><input type="checkbox" id="perm-modify"><label for="perm-modify">Allow Modifying</label></div>
+        <div class="perm-row"><input type="checkbox" id="perm-annot" checked><label for="perm-annot">Allow Annotations</label></div>
+        <button class="btn btn-accent" style="margin-top:6px" onclick="applyPermissions()">🚫 Apply Restrictions &amp; Download</button>
+      </div>
+    </div>
+
+    <!-- Digital Signature Stamp -->
+    <div class="batch-sec">
+      <div class="batch-sec-head" onclick="toggleBatchSec(this)">
+        <span class="batch-sec-title">🧾 Digital Stamp / Seal</span>
+        <span class="batch-sec-arrow">▶</span>
+      </div>
+      <div class="batch-sec-body">
+        <div class="convert-note">Adds a visible certification stamp to the PDF with name, date, and a unique hash for verification.</div>
+        <div class="opt-row"><label>Name</label><input type="text" id="stamp-name" placeholder="Signer name…"></div>
+        <div class="opt-row"><label>Title</label><input type="text" id="stamp-title" placeholder="e.g. Director, Verified by…"></div>
+        <div class="opt-row"><label>Page</label><input type="number" id="stamp-page" value="1" min="1"></div>
+        <div class="opt-row"><label>Position</label>
+          <select id="stamp-position">
+            <option value="bottom-right">Bottom Right</option>
+            <option value="bottom-left">Bottom Left</option>
+            <option value="top-right">Top Right</option>
+            <option value="top-left">Top Left</option>
+            <option value="center">Center</option>
+          </select>
+        </div>
+        <button class="btn btn-accent2" style="margin-top:6px" onclick="addDigitalStamp()">🧾 Add Stamp &amp; Download</button>
+      </div>
+    </div>
+
+  </div>
+
+</aside>
+
+<!-- CANVAS AREA -->
+<main id="canvas-area">
+  <div id="empty-state">
+    <div class="big">📋</div>
+    <p>Open a PDF to get started</p>
+  </div>
+  <div id="pdf-wrap" style="display:none">
+    <canvas id="pdf-canvas"></canvas>
+    <div id="ann-layer"></div>
+    <div id="text-edit-layer"></div>
+  </div>
+  <!-- Reading mode container -->
+  <div id="reading-container">
+    <div id="read-loading">
+      <div class="read-spinner"></div>
+      <div>Rendering all pages…</div>
+      <div id="read-progress"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Mobile sidebar overlay -->
+<div id="mobile-sidebar-overlay" onclick="toggleMobileSidebar()"></div>
+
+<!-- Floating Text Edit Toolbar -->
+<div id="te-toolbar">
+  <label>Font</label>
+  <select id="te-font" onchange="applyTeStyle()">
+    <option>Helvetica</option><option>Times New Roman</option><option>Courier New</option>
+    <option>Georgia</option><option>Arial</option><option>Verdana</option>
+  </select>
+  <label>Size</label>
+  <input type="number" id="te-size" value="12" min="6" max="120" style="width:44px" oninput="applyTeStyle()">
+  <label>Color</label>
+  <input type="color" id="te-color" value="#000000" oninput="applyTeStyle()">
+  <button class="te-apply-btn" onclick="confirmTeEdit()">✓ Done</button>
+  <button class="te-apply-btn" style="background:var(--danger)" onclick="cancelTeEdit()">✕</button>
+</div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay">
+  <div class="modal">
+    <h2 id="modal-title">Modal</h2>
+    <p id="modal-body"></p>
+    <input type="text" id="modal-input" style="display:none">
+    <div class="modal-btns">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="btn-ok" onclick="modalOk()">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
